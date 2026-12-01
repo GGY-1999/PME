@@ -1,0 +1,4 @@
+[submodule "submodules/DiffProbabilisticRasterization"]
+    path = submodules/DiffProbabilisticRasterization
+    url = git@gitcode.com:ggy__/DiffProbabilisticRasterization.git
+    branch = main

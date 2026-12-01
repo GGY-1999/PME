@@ -1,0 +1,97 @@
+data
+scripts
+output
+results
+.vscode
+log*
+
+paper*
+
+# 忽略系统文件
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 忽略日志文件
+*.log
+*.out
+*.err
+
+# 忽略数据集文件
+data/
+datasets/
+
+# 忽略模型权重文件
+models/
+checkpoints/
+*.h5
+*.hdf5
+*.ckpt
+*.pt
+*.pth
+
+# 忽略缓存文件
+.cache/
+__pycache__/
+*.cache
+*.tmp
+
+# 忽略虚拟环境文件
+venv/
+env/
+.venv/
+envs/
+
+# 忽略 Jupyter Notebook 相关文件
+.ipynb_checkpoints/
+
+# 忽略 Docker 相关文件
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+# 忽略配置文件（如果不想提交）
+config.json
+config.yaml
+config.yml
+
+# 忽略日志和临时文件
+logs/
+temp/
+*.log
+*.tmp
+
+# 忽略其他生成的文件
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.ppt
+
+# 忽略特定框架的文件
+# TensorFlow
+*.tflite
+*.pb
+*.pbtxt
+# PyTorch
+*.bin
+# ONNX
+*.onnx
+# Keras
+*.h5
+*.hdf5
+
+# 忽略其他可能的文件
+*.zip
+*.tar
+*.tar.gz
+*.gz
+*.rar
+*.so
+*.pyc

@@ -1,0 +1,42 @@
+{
+    "data_type": "MVSFormerPP",
+    "data_path": "data/PME/MVSFormerPP/DTU/scan24",
+    "output_path": "output/MVSFormerPP_eval/DTU_PMR_No_Geo_No_Topology/scan24",
+    "checkpoint": "",
+    "device": "cuda:0",
+    "renderer": {
+        "type": "PMR",
+        "n_sample": 5,
+        "num_sigma": 3,
+        "truncation_range_ratio": 1e-4
+    },
+    "color_coeffs": {
+        "color_type": "SH",
+        "sh_order": 3
+    },
+    "background": false,
+    "train_params": {
+        "lr_mu0": 0,
+        "lr_sigma": 0,
+        "lr_color_coeffs_points": 0.005,
+        "epoch": 60,
+        "mask_remove_threshold": 0.2,
+        "mask_add_threshold": 0.01,
+        "batch_size": 1,
+        "removal_period": 0,
+        "subdivision_period": 0,
+        "reconnection_period": 0,
+        "add_min_edge_rate": 2,
+        "reconnect_max_hole_edges": 10,
+        "reconnect_smooth_iterations": 6,
+        "reconnect_smooth_lambda": 0.3,
+        "reconnect_slender_angle_threshold": 10,
+        "uni_distance_rate": 0.0002,
+        "uni_distance_begin_rate": 0.0002,
+        "top_rate": 0.1
+    },
+    "test": {
+        "mode": "ratio",
+        "ratio": 8
+    }
+}
