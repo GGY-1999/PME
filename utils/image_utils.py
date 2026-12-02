@@ -32,6 +32,6 @@ def find_image_path(image_dir, image_name):
     matches = glob.glob(os.path.join(image_dir, base_name + ".*"))
     if len(matches) == 0:
         raise FileNotFoundError(
-            f"No image found for '{image_name}' in {image_dir}"
+            f"No image found for '{image_name}' in {image_dir} / 在 {image_dir} 中找不到图像 '{image_name}'"
         )
     return matches[0], os.path.basename(matches[0])

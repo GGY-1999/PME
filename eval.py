@@ -37,7 +37,7 @@ def parse_test_config(json_data):
         indices = test_config["indices"]
         return mode, {"indices": indices}
     else:
-        raise ValueError(f"Unknown test mode: {mode}")
+        raise ValueError(f"Unknown test mode: {mode} / 未知的测试模式：{mode}")
 
 
 def split_train_test(total_len, test_mode, test_params):
@@ -52,7 +52,7 @@ def split_train_test(total_len, test_mode, test_params):
         test_indices = test_params["indices"]
         train_indices = [i for i in range(total_len) if i not in test_indices]
     else:
-        raise ValueError(f"Unknown test mode: {test_mode}")
+        raise ValueError(f"Unknown test mode: {test_mode} / 未知的测试模式：{test_mode}")
     return train_indices, test_indices
 
 
@@ -71,7 +71,7 @@ def save_ply_mesh(mu0, triangles, colors, output_path):
 
     mesh_path = os.path.join(output_path, "mesh.ply")
     o3d.io.write_triangle_mesh(mesh_path, mesh)
-    print(f"[PLY] mesh saved to {mesh_path}")
+    print(f"[PLY] mesh saved to {mesh_path} / 网格已保存至 {mesh_path}")
 
 
 def save_ply_pointcloud(mu0, colors, output_path):
@@ -84,7 +84,7 @@ def save_ply_pointcloud(mu0, colors, output_path):
 
     pcd_path = os.path.join(output_path, "point_cloud.ply")
     o3d.io.write_point_cloud(pcd_path, pcd)
-    print(f"[PLY] point cloud saved to {pcd_path}")
+    print(f"[PLY] point cloud saved to {pcd_path} / 点云已保存至 {pcd_path}")
 
 
 # ==================== Evaluation / 评估 ====================
@@ -111,7 +111,7 @@ def evaluate(dataset, model, test_indices, mu0, sigma, color_coeffs_points, tria
     renderer_type = model.renderer_type
     renderer = create_renderer(model.renderer_config, model)
 
-    print(f"\n[Eval] evaluating on {len(test_indices)} test images...")
+    print(f"\n[Eval] evaluating on {len(test_indices)} test images... / 正在评测 {len(test_indices)} 张测试图像...")
 
     for data_batch in tqdm.tqdm(test_loader, desc="Eval"):
         images = data_batch[0].to(device)
@@ -270,8 +270,8 @@ def evaluate(dataset, model, test_indices, mu0, sigma, color_coeffs_points, tria
     save_ply_mesh(mu0, triangles, base_colors, output_path)
     save_ply_pointcloud(mu0, base_colors, output_path)
 
-    print(f"\n[Eval] Results:")
-    print(f"  --- full image ---")
+    print(f"\n[Eval] Results: / 评测结果：")
+    print(f"  --- full image --- / --- 全图 ---")
     print(f"  PSNR:      {summary['PSNR_mean']}")
     print(f"  SSIM:      {summary['SSIM_mean']}")
     print(f"  L1:        {summary['L1_mean']}")
@@ -285,8 +285,8 @@ def evaluate(dataset, model, test_indices, mu0, sigma, color_coeffs_points, tria
     results_path = os.path.join(output_path, "test_results.json")
     with open(results_path, "w") as f:
         json.dump({"summary": summary, "per_image": results}, f, indent=4)
-    print(f"[Eval] results saved to {results_path}")
-    print(f"[Eval] masks saved to {mask_dir}")
+    print(f"[Eval] results saved to {results_path} / 结果已保存至 {results_path}")
+    print(f"[Eval] masks saved to {mask_dir} / 掩码已保存至 {mask_dir}")
 
 
 # ==================== Main Entry Point / 主入口 ====================
@@ -294,22 +294,22 @@ def evaluate(dataset, model, test_indices, mu0, sigma, color_coeffs_points, tria
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('json_file_path', type=str, help="JSON config file path")
+    parser.add_argument('json_file_path', type=str, help="JSON config file path / JSON 配置文件路径")
     args = parser.parse_args()
 
     try:
         with open(args.json_file_path, 'r', encoding='utf-8') as file:
             json_data = json.load(file)
     except FileNotFoundError:
-        print(f"Error: file {args.json_file_path} not found.")
+        print(f"Error: file {args.json_file_path} not found. / 错误：文件 {args.json_file_path} 未找到。")
         exit(1)
     except json.JSONDecodeError:
-        print(f"Error: file {args.json_file_path} is not valid JSON.")
+        print(f"Error: file {args.json_file_path} is not valid JSON. / 错误：文件 {args.json_file_path} 不是有效的 JSON。")
         exit(1)
 
     data_type = json_data["data_type"]
-    print(f"[Eval] loading config: {args.json_file_path}")
-    print(f"[Eval] data_type: {data_type}, data_path: {json_data['data_path']}")
+    print(f"[Eval] loading config: {args.json_file_path} / 正在加载配置：{args.json_file_path}")
+    print(f"[Eval] data_type: {data_type}, data_path: {json_data['data_path']} / 数据类型：{data_type}，数据路径：{json_data['data_path']}")
 
     test_mode, test_params = parse_test_config(json_data)
 
@@ -323,36 +323,36 @@ if __name__ == '__main__':
             lines = f.readlines()
         total_len = len(lines[4::2])
     else:
-        raise ValueError(f"Unknown data_type: {data_type}")
+        raise ValueError(f"Unknown data_type: {data_type} / 未知的数据类型：{data_type}")
 
     train_indices, test_indices = split_train_test(total_len, test_mode, test_params)
 
-    print(f"[Eval] total images: {total_len}")
-    print(f"[Eval] train images: {len(train_indices)}, test images: {len(test_indices)}")
+    print(f"[Eval] total images: {total_len} / 图像总数：{total_len}")
+    print(f"[Eval] train images: {len(train_indices)}, test images: {len(test_indices)} / 训练图像：{len(train_indices)}，测试图像：{len(test_indices)}")
     if test_mode is not None:
-        print(f"[Eval] test mode: {test_mode}, params: {test_params}")
+        print(f"[Eval] test mode: {test_mode}, params: {test_params} / 测试模式：{test_mode}，参数：{test_params}")
 
     if data_type == "COLMAP":
         dataset = PMEDataset.COLMAP(json_data, train_indices=train_indices)
     elif data_type == "MVSFormerPP":
         dataset = PMEDataset.MVSFormerPP(json_data, train_indices=train_indices)
     else:
-        raise ValueError(f"Unknown data_type: {data_type}")
+        raise ValueError(f"Unknown data_type: {data_type} / 未知的数据类型：{data_type}")
 
     model = train.create_model_from_dataset(dataset, json_data)
 
     checkpoint_path = json_data.get("checkpoint", "")
     if checkpoint_path:
-        print(f"[Eval] resume checkpoint path: {model.checkpoint_path}")
+        print(f"[Eval] resume checkpoint path: {model.checkpoint_path} / 续训检查点：{model.checkpoint_path}")
         print(f"[Eval] model.start_epoch={model.start_epoch}, "
-              f"train_params.epoch={dataset.train_params['epoch']}")
+              f"train_params.epoch={dataset.train_params['epoch']} / 起始 epoch={model.start_epoch}，目标 epoch={dataset.train_params['epoch']}")
 
     target_epoch = dataset.train_params["epoch"]
     resume_available = bool(checkpoint_path) and os.path.exists(model.checkpoint_path)
 
     if resume_available and model.start_epoch >= target_epoch:
         print(f"[Eval] checkpoint epoch {model.start_epoch} >= target {target_epoch}, "
-              f"skipping training...")
+              f"skipping training... / 检查点 epoch {model.start_epoch} >= 目标 {target_epoch}，跳过训练...")
         eval_ckpt_path = model.checkpoint_path
     else:
         split_info = {
@@ -366,7 +366,7 @@ if __name__ == '__main__':
         os.makedirs(model.output_path, exist_ok=True)
         with open(split_path, 'w') as f:
             json.dump(split_info, f, indent=2)
-        print(f"[Eval] saved train/test split to {split_path}")
+        print(f"[Eval] saved train/test split to {split_path} / 训练/测试划分已保存至 {split_path}")
 
         train.train(dataset, model, train_indices=train_indices, num_test=len(test_indices))
         eval_ckpt_path = os.path.join(model.output_path, f'checkpoint_{target_epoch}.pth')
@@ -376,13 +376,13 @@ if __name__ == '__main__':
     if len(test_indices) > 0:
         if os.path.exists(eval_ckpt_path):
             ckpt = torch.load(eval_ckpt_path, map_location='cpu', weights_only=False)
-            print(f"[Eval] evaluating checkpoint: {eval_ckpt_path} (epoch={ckpt.get('epoch', 0)})")
+            print(f"[Eval] evaluating checkpoint: {eval_ckpt_path} (epoch={ckpt.get('epoch', 0)}) / 正在评测检查点：{eval_ckpt_path}（epoch={ckpt.get('epoch', 0)}）")
             load_checkpoint_data(model, ckpt)
             try:
                 import lpips as lpips_lib
                 lpips_fn = lpips_lib.LPIPS(net='alex').to(dataset.device)
             except ImportError:
-                print("[Eval] lpips not installed, skipping LPIPS")
+                print("[Eval] lpips not installed, skipping LPIPS / 未安装 lpips，跳过 LPIPS")
                 lpips_fn = None
             evaluate(dataset, model, test_indices,
                      ckpt['mu0'].to(dataset.device),
@@ -392,7 +392,7 @@ if __name__ == '__main__':
                      dataset.train_params, model.output_path,
                      lpips_fn, ckpt.get('use_background', dataset.use_background))
         else:
-            print(f"[Eval] warning: checkpoint {eval_ckpt_path} not found, skipping evaluation")
+            print(f"[Eval] warning: checkpoint {eval_ckpt_path} not found, skipping evaluation / 警告：检查点 {eval_ckpt_path} 不存在，跳过评测")
 
     # --- 进程退出前的显存清理 / GPU cleanup before exit ---
     o3d.core.cuda.release_cache()

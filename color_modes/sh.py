@@ -34,9 +34,9 @@ def compute_color_points_SH(poses, mu0, color_coeffs_points, sh_order,
     if sample_positions is not None:
         # 逐采样颜色计算 / Per-sample color computation
         B, N, S, _ = sample_positions.shape
-        # 对每个采样位置计算视角方向
+        # 对每个采样位置计算视角方向 / Compute the view direction for each sample position
         direction = compute_view_direction(t_w1, sample_positions.reshape(B, N * S, 3))
-        # SH 评估对每个采样位置
+        # SH 评估对每个采样位置 / Evaluate SH at each sample position
         color_coeffs_sh_expanded = color_coeffs_sh[None, :, None, :, :].repeat(B, 1, S, 1, 1)
         color_points = spherical_harmonics(sh_order, direction.reshape(B, N * S, 3),
                                            color_coeffs_sh_expanded.reshape(B, N * S, -1, 3))

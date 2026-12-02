@@ -1,10 +1,10 @@
 """
 Module: pytorch3d_renderer / PyTorch3D 渲染器
 Description: Renderer using PyTorch3D differentiable rasterization as a baseline backend.
-             Provides the same 7-tuple interface as PME / nvdiffrast renderers so that the
+             Provides the same 7-tuple interface as the PMR / nvdiffrast renderers so that the
              full training / topology / color optimization pipeline can be swapped via the
              JSON `renderer` field.
-             使用 PyTorch3D 可微光栅化作为对比基线的渲染器。对外提供与 PME / nvdiffrast
+             使用 PyTorch3D 可微光栅化作为对比基线的渲染器。对外提供与 PMR / nvdiffrast
              渲染器一致的 7 元组接口，从而通过 JSON 的 `renderer` 字段即可全流程切换。
 
 Alignment notes / 对齐说明:

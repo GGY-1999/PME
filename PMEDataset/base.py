@@ -41,9 +41,9 @@ class BasePMEDataset(Dataset):
 
         self.train_indices = train_indices
 
-        print("[Init] loading images and camera records...")
+        print("[Init] loading images and camera records... / 正在加载图像与相机记录...")
         self._load_images_and_camera_records(json_data)
-        print(f"[Init]   -> {len(self.images)} images loaded")
+        print(f"[Init]   -> {len(self.images)} images loaded / 已加载 {len(self.images)} 张图像")
 
     # ==================== Abstract Methods / 抽象方法 ====================
 

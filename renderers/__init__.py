@@ -1,15 +1,12 @@
 """
 Package: renderers / 渲染器模块
-Description: Rendering modules for PME model. Supports probabilistic rendering
-             and nvdiffrast-based rendering.
-             PME 模型的渲染模块，支持概率渲染和基于 nvdiffrast 的渲染。
+Description: Rendering modules for PME model. Supports probabilistic, nvdiffrast and PyTorch3D backends.
+             PME 模型的渲染模块，支持概率渲染、nvdiffrast 与 PyTorch3D 后端。
 """
 from color_modes import make_color_fn
 
 from .base import BaseRenderer
 from .probabilistic_renderer import ProbabilisticRenderer
-from .nvdiffrast_renderer import NvdiffrastRenderer
-from .pytorch3d_renderer import Pytorch3DRenderer
 
 
 def create_renderer(renderer_config: dict, model) -> BaseRenderer:
@@ -25,8 +22,10 @@ def create_renderer(renderer_config: dict, model) -> BaseRenderer:
                                      n_sample=renderer_config["n_sample"],
                                      num_sigma=renderer_config["num_sigma"])
     elif renderer_type == "nvdiffrast":
+        from .nvdiffrast_renderer import NvdiffrastRenderer
         return NvdiffrastRenderer(color_fn)
     elif renderer_type == "pytorch3d":
+        from .pytorch3d_renderer import Pytorch3DRenderer
         return Pytorch3DRenderer(
             color_fn,
             blur_radius=renderer_config["blur_radius"],
@@ -34,5 +33,5 @@ def create_renderer(renderer_config: dict, model) -> BaseRenderer:
     else:
         raise ValueError(
             f"Unknown renderer type: {renderer_type}. "
-            f"Supported: 'PMR', 'nvdiffrast', 'pytorch3d'"
+            f"Supported: 'PMR', 'nvdiffrast', 'pytorch3d' / 支持：'PMR'、'nvdiffrast'、'pytorch3d'"
         )

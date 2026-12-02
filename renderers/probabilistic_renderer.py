@@ -4,7 +4,8 @@ Description: Probabilistic rasterization-based renderer using DiffProbabilisticR
             基于 DiffProbabilisticRasterization 的概率光栅化渲染器。
 
 Architecture / 架构:
-  This renderer handles the full PME rendering pipeline:
+  This renderer implements the PMR framework:
+  本渲染器实现 PMR 框架：
   - Model-space Gaussian sampling / 模型空间高斯采样
   - Per-sample color computation / 逐采样颜色计算
   - Importance weight computation (IS: p_target / p_proposal_detach) / 重要性权重计算

@@ -84,16 +84,16 @@ def train(dataset, model, train_indices=None, num_test=0):
     # 仅从零训练时保存；续训时不覆盖已有的 checkpoint_init.pth（避免抹掉真正的初始状态）
     if model.checkpoint_path == "":
         model.save_checkpoint(0, use_background, filename='checkpoint_init.pth')
-        print(f"[train] saved init checkpoint to {model.output_path}/checkpoint_init.pth")
+        print(f"[train] saved init checkpoint to {model.output_path}/checkpoint_init.pth / 初始检查点已保存至 {model.output_path}/checkpoint_init.pth")
     else:
         print(f"[train] resumed from {model.checkpoint_path}, "
-              f"keeping existing checkpoint_init.pth")
+              f"keeping existing checkpoint_init.pth / 从 {model.checkpoint_path} 续训，保留现有 checkpoint_init.pth")
 
     # ---- Target Epoch Check / 目标 epoch 检查 ----
     # 已达到目标 epoch 时无需训练，直接返回
     if model.start_epoch >= dataset.train_params["epoch"]:
         print(f"[train] start_epoch={model.start_epoch} >= target={dataset.train_params['epoch']}, "
-              f"nothing to train, skipping.")
+              f"nothing to train, skipping. / 起始 epoch={model.start_epoch} >= 目标 {dataset.train_params['epoch']}，无需训练，跳过。")
         return
 
     # ---- Visdom Initialization / Visdom 初始化 ----
@@ -105,7 +105,7 @@ def train(dataset, model, train_indices=None, num_test=0):
     # ---- Renderer Creation / 渲染器创建 ----
     renderer_type = model.renderer_type
     renderer = create_renderer(model.renderer_config, model)
-    print(f"[train] using renderer: {renderer_type}")
+    print(f"[train] using renderer: {renderer_type} / 使用渲染器：{renderer_type}")
 
     # ---- Data Loader Creation / 数据加载器创建 ----
     if train_indices is not None:
@@ -164,7 +164,7 @@ def train(dataset, model, train_indices=None, num_test=0):
 
     if model.color_type == "direction":
         color_points_num = model.color_coeffs_config.get("color_points_num", "all")
-        print(f"color_points_num (anchors per vertex): {color_points_num}")
+        print(f"color_points_num (anchors per vertex): {color_points_num} / 每个顶点的锚点颜色数：{color_points_num}")
 
     # ==================== Training Loop / 训练循环 ====================
     # 从 start_epoch 训练到 JSON 设置的总 epoch（不含）/ Train from start_epoch up to target epoch
@@ -353,7 +353,7 @@ def train(dataset, model, train_indices=None, num_test=0):
             # ---- NaN Check / NaN 检查 ----
             if torch.isnan(model.mu0).any():
                 n_nan = torch.isnan(model.mu0).sum().item()
-                print(f"\n[WARNING] mu0 contains {n_nan} NaN values, replacing with zeros")
+                print(f"\n[WARNING] mu0 contains {n_nan} NaN values, replacing with zeros / [警告] mu0 含 {n_nan} 个 NaN，已替换为 0")
                 model.mu0.data = torch.where(torch.isnan(model.mu0.data), torch.zeros_like(model.mu0.data), model.mu0.data)
 
             # ---- Progress Update / 进度更新 ----
@@ -447,7 +447,7 @@ def train(dataset, model, train_indices=None, num_test=0):
             efficiency_path = os.path.join(model.output_path, "training_efficiency.json")
             with open(efficiency_path, "w") as f:
                 json.dump(efficiency, f, indent=4)
-            print(f"[train] efficiency saved to {efficiency_path}")
+            print(f"[train] efficiency saved to {efficiency_path} / 效率统计已保存至 {efficiency_path}")
             print(f"[train] train_time={efficiency['train_time_s']:.1f}s, "
                   f"peak_mem={efficiency['peak_mem_mb']:.0f}MB (epoch {max_epoch}), "
                   f"gpu={efficiency['gpu_name']}, batch_size={efficiency['batch_size']}, "
@@ -740,10 +740,10 @@ if __name__ == '__main__':
         with open(args.json_file_path, 'r', encoding='utf-8') as file:
             json_data = json.load(file)
     except FileNotFoundError:
-        print(f"错误：文件 {args.json_file_path} 未找到。")
+        print(f"Error: file {args.json_file_path} not found. / 错误：文件 {args.json_file_path} 未找到。")
         exit(1)
     except json.JSONDecodeError:
-        print(f"错误：文件 {args.json_file_path} 不是有效的 JSON 文件。")
+        print(f"Error: file {args.json_file_path} is not valid JSON. / 错误：文件 {args.json_file_path} 不是有效的 JSON。")
         exit(1)
 
     data_type = json_data["data_type"]
@@ -756,12 +756,12 @@ if __name__ == '__main__':
 
     if model.start_epoch >= dataset.train_params["epoch"]:
         print(f"[Train] checkpoint epoch={model.start_epoch} >= target={dataset.train_params['epoch']}, "
-              f"training already complete, skipping.")
+              f"training already complete, skipping. / 检查点 epoch={model.start_epoch} >= 目标={dataset.train_params['epoch']}，训练已完成，跳过。")
         o3d.core.cuda.release_cache()
         exit(0)
     else:
         print(f"[Train] start_epoch={model.start_epoch}, target={dataset.train_params['epoch']}, "
-              f"will train {dataset.train_params['epoch'] - model.start_epoch} more epochs")
+              f"will train {dataset.train_params['epoch'] - model.start_epoch} more epochs / 起始 epoch={model.start_epoch}，目标={dataset.train_params['epoch']}，还需训练 {dataset.train_params['epoch'] - model.start_epoch} 个 epoch")
 
     train(dataset, model)
 

@@ -707,6 +707,7 @@ def _split_non_manifold_vertices_kernel(triangles, n_verts):
     """
     n_tris = triangles.shape[0]
 
+    # 构建 CSR 邻接表：顶点 -> 相邻三角面索引
     # ---- Build CSR adjacency: vertex -> incident triangle indices ----
     degree = np.zeros(n_verts, dtype=np.int32)
     for i in range(n_tris):
@@ -922,6 +923,7 @@ def split_non_manifold_vertices(vertices, triangles, features=None, sigma=None):
             sigma = np.asarray(sigma)
         return vertices, triangles, features, sigma
 
+    # 创建副本并重映射三角面索引
     # ---- Create copies and remap triangles ----
     n_new = n_verts + n_copies
 

@@ -6,9 +6,6 @@ Description: Color computation modules for different color types (SH, direction,
 """
 import torch
 
-from .sh import compute_color_points_SH
-from .direction import compute_color_points_direction
-from .mlp import compute_color_points_mlp
 from .base import spherical_to_cartesian
 
 
@@ -51,7 +48,7 @@ def _compute_anchor_cameras(camera_records, train_indices, color_points_num, dev
         if color_points_num != "all":
             raise ValueError(
                 f"Invalid color_points_num: {color_points_num!r}. "
-                f"Only 'all' or a positive integer is allowed."
+                f"Only 'all' or a positive integer is allowed. / 只允许 'all' 或正整数。"
             )
         anchor_camera_positions = all_camera_positions.to(device)
     elif color_points_num >= total_cameras:
@@ -69,6 +66,7 @@ def _compute_anchor_cameras(camera_records, train_indices, color_points_num, dev
 def make_color_fn(model):
     config = model.color_coeffs_config
     if model.color_type == "SH":
+        from .sh import compute_color_points_SH
         sh_order = config["sh_order"]
 
         def color_fn(poses, mu0, color_coeffs_points, triangles=None, training=True,
@@ -76,6 +74,7 @@ def make_color_fn(model):
             return compute_color_points_SH(poses, mu0, color_coeffs_points, sh_order,
                                            sample_positions=sample_positions)
     elif model.color_type == "direction":
+        from .direction import compute_color_points_direction
         anchor_camera_positions = model.anchor_camera_positions
         num_nearest_anchors = config.get("num_nearest_anchors")
         angle_threshold = config.get("direction_angle_threshold")
@@ -89,6 +88,7 @@ def make_color_fn(model):
                 training=training,
                 sample_positions=sample_positions)
     elif model.color_type == "mlp":
+        from .mlp import compute_color_points_mlp
         render_net = model.render_net
 
         def color_fn(poses, mu0, color_coeffs_points, triangles=None, training=True,
@@ -97,7 +97,7 @@ def make_color_fn(model):
                                             triangles, training,
                                             sample_positions=sample_positions)
     else:
-        raise ValueError(f"Unknown color_type: {model.color_type}")
+        raise ValueError(f"Unknown color_type: {model.color_type} / 未知的颜色类型：{model.color_type}")
     return color_fn
 
 
