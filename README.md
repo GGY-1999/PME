@@ -1,10 +1,14 @@
 # Probabilistic Mesh Estimation (PME)
 
-Official implementation of **Probabilistic Mesh Estimation (PME)**: probabilistic mesh rendering with per-vertex Gaussian distributions, and end-to-end mesh reconstruction from calibrated multi-view images.
+Original implementation of **Probabilistic Mesh Estimation (PME)**: probabilistic mesh rendering with per-vertex Gaussian distributions; the mesh is initialized from a dense point cloud via Screened Poisson and optimized directly.
 
-[![Paper](https://img.shields.io/badge/paper-10.5281%2Fzenodo.24372070-blue)](https://doi.org/10.5281/zenodo.24372070)
+[![Paper](https://img.shields.io/badge/paper-10.5281%2Fzenodo.24372069-blue)](https://doi.org/10.5281/zenodo.24372069)
 [![Data](https://img.shields.io/badge/data-10.5281%2Fzenodo.24711249-2f9e44)](https://doi.org/10.5281/zenodo.24711249)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-PME-181717?logo=github)](https://github.com/GGY-1999/PME)
+[![GitCode](https://img.shields.io/badge/GitCode-PME-FC6D26)](https://gitcode.com/ggy__/PME)
+
+Available on [GitHub](https://github.com/GGY-1999/PME) and [GitCode](https://gitcode.com/ggy__/PME).
 
 **English** | [简体中文](README_zh.md)
 
@@ -30,6 +34,7 @@ PME/
 ├── color_modes/              # spherical harmonics / direction / MLP appearance
 ├── utils/                    # losses, mesh operations, voxel downsampling
 ├── setting/                  # JSON configuration files
+├── scripts/                  # batch evaluation helper
 ├── submodules/
 │   └── DiffProbabilisticRasterization/   # CUDA extension for probabilistic rasterization
 ├── assets/                   # figures used by the README
@@ -44,30 +49,30 @@ PME/
 
 | Component | Version used for development |
 | :-- | :-- |
-| OS | Linux or Windows |
-| Python | 3.11 |
-| PyTorch | 2.5.1 + CUDA 12.4 |
-| CUDA toolkit | 12.4 |
-| Open3D | 0.20.0 (CUDA-enabled build) |
+| OS | Ubuntu |
+| Python | 3.12 |
+| PyTorch | 2.12.1+cu132 |
+| torchvision | 0.27.1+cu132 |
+| CUDA toolkit | 13.2 |
+| Open3D | CUDA-enabled build |
 | GPU | NVIDIA RTX 3090 (24 GB) |
-
-Other recent PyTorch/CUDA combinations are expected to work, but they have not been verified.
 
 ### Dependencies
 
 ```bash
-conda create -n pme python=3.11 -y
+conda create -n pme python=3.12 -y
 conda activate pme
 
 # PyTorch (adjust the CUDA suffix to your driver)
-pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu124
+pip install torch==2.12.1 torchvision==0.27.1 --index-url https://download.pytorch.org/whl/cu132
 
 # Core dependencies
-pip install open3d==0.20.0 numpy scipy opencv-python kornia numba tqdm nvidia-ml-py
+pip install open3d numpy scipy opencv-python kornia numba tqdm nvidia-ml-py
 pip install gsplat lpips
+pip install visdom
 ```
 
-`gsplat` is required by the default spherical-harmonic appearance model. `visdom` is optional and is used only for live training plots.
+`gsplat` is required by the default spherical-harmonic appearance model. `visdom` is optional and is used for live training logs.
 
 ### Optional baseline renderers
 
@@ -82,18 +87,6 @@ pip install submodules/DiffProbabilisticRasterization --no-build-isolation
 ```
 
 `--no-build-isolation` reuses the PyTorch and CUDA toolkit already installed in the environment.
-
-### Troubleshooting
-
-| Symptom | Cause and fix |
-| :-- | :-- |
-| `No CUDA runtime is found` | PyTorch was installed without CUDA, or `CUDA_HOME` does not match the toolkit. Reinstall the CUDA build of PyTorch. |
-| `nvcc: command not found` | Add the CUDA toolkit `bin` directory to `PATH`, or set `CUDA_HOME`. |
-| `cl.exe not found` (Windows) | Install Visual Studio Build Tools with the C++ workload and use the x64 Native Tools prompt. |
-| `undefined symbol: ...` after upgrading PyTorch or CUDA | Rebuild the extension: `pip install submodules/DiffProbabilisticRasterization --force-reinstall --no-deps --no-build-isolation`. |
-| `ModuleNotFoundError: diff_prob_rasterize` | The extension was not built, or it was built for a different Python environment. |
-| `AttributeError` from `o3d.core.cuda` | The CPU-only Open3D wheel is installed. Install the CUDA-enabled `open3d` wheel. |
-| `ImportError` from `gsplat` | Install `gsplat` in the same environment and verify its CUDA build. |
 
 ## Data preparation
 
@@ -172,6 +165,26 @@ The minimal command performs the whole initialization path (point-cloud crop, vo
 | Full pipeline | `python eval.py setting/MVSFormerPP_PMR.json` |
 | Training only | `python train.py setting/MVSFormerPP_PMR.json` |
 
+### Batch evaluation
+
+To run all scenes in a dataset with one command, use the batch script from the repository root:
+
+```bash
+bash scripts/run_all_scenes.sh setting/MVSFormerPP_PMR.json output/MVSFormerPP_eval/DTU_PMR
+```
+
+The default data directory is `data/PME/MVSFormerPP/DTU`; pass a third argument for another dataset. Useful options include `--resume` to skip completed scenes, `--only <scene>` / `--start <scene>` to select scenes, and `--summary-only` to aggregate existing results only. Per-scene results go to `<output_base>/<scene>/<timestamp>/`; summary files are written to `<output_base>/`.
+
+### Visdom
+
+Visdom logging is optional. Training connects to a Visdom server automatically; no command-line flag is needed. Start the server before training:
+
+```bash
+python -m visdom.server
+```
+
+Open `http://localhost:8097`. When the server is running, the `progress` panel, `loss1` curve and the `combinedMax` / `combinedMin` comparison images are updated. If Visdom is not installed or the server is not running, training continues without logging.
+
 ### Evaluate an existing run
 
 Set `"checkpoint"` in the config to the checkpoint path relative to the config's `output_path`, then run `eval.py`:
@@ -180,7 +193,7 @@ Set `"checkpoint"` in the config to the checkpoint path relative to the config's
 "checkpoint": "20260101_120000/checkpoint_60.pth"
 ```
 
-`eval.py` then skips training and evaluates that checkpoint. With an empty `"checkpoint"`, it initializes a new run and trains it.
+`eval.py` skips training and evaluates the checkpoint only if its epoch has reached the target `epoch` in the config; otherwise it resumes training from that checkpoint. With an empty `"checkpoint"`, it initializes a new run and trains from scratch.
 
 ## Configurations
 
@@ -216,9 +229,8 @@ If you use the data, please cite the data DOI together with the original DTU and
                   Bai, RunZe and Liu, Zhonghua and Zhu, Guanzhen},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {V1},
-  doi          = {10.5281/zenodo.24372070},
-  url          = {https://doi.org/10.5281/zenodo.24372070}
+  doi          = {10.5281/zenodo.24372069},
+  url          = {https://doi.org/10.5281/zenodo.24372069}
 }
 
 @dataset{guo2026pmedata,
@@ -227,7 +239,6 @@ If you use the data, please cite the data DOI together with the original DTU and
   author       = {Guo, Guangyan},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {1.0},
   doi          = {10.5281/zenodo.24711249},
   url          = {https://doi.org/10.5281/zenodo.24711249}
 }

@@ -1,10 +1,14 @@
 # 概率网格估计（PME）
 
-**Probabilistic Mesh Estimation（PME）** 的官方实现：以逐顶点高斯分布进行概率化网格渲染，并从标定好的多视角图像端到端重建三角网格。
+**Probabilistic Mesh Estimation（PME）** 的原始实现：以逐顶点高斯分布进行概率化网格渲染；网格由稠密点云经 Screened Poisson 重建初始化，并在优化中直接更新网格本身。
 
-[![论文](https://img.shields.io/badge/paper-10.5281%2Fzenodo.24372070-blue)](https://doi.org/10.5281/zenodo.24372070)
+[![论文](https://img.shields.io/badge/paper-10.5281%2Fzenodo.24372069-blue)](https://doi.org/10.5281/zenodo.24372069)
 [![数据](https://img.shields.io/badge/data-10.5281%2Fzenodo.24711249-2f9e44)](https://doi.org/10.5281/zenodo.24711249)
 [![许可证: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-PME-181717?logo=github)](https://github.com/GGY-1999/PME)
+[![GitCode](https://img.shields.io/badge/GitCode-PME-FC6D26)](https://gitcode.com/ggy__/PME)
+
+代码同时托管在 [GitHub](https://github.com/GGY-1999/PME) 和 [GitCode](https://gitcode.com/ggy__/PME)。
 
 [English](README.md) | **简体中文**
 
@@ -30,6 +34,7 @@ PME/
 ├── color_modes/              # 球谐 / 方向 / MLP 外观模型
 ├── utils/                    # 损失、网格操作、体素下采样
 ├── setting/                  # JSON 配置文件
+├── scripts/                  # 批量评测脚本
 ├── submodules/
 │   └── DiffProbabilisticRasterization/   # 概率光栅化的 CUDA 扩展
 ├── assets/                   # README 使用的图片
@@ -44,30 +49,30 @@ PME/
 
 | 组件 | 开发所用版本 |
 | :-- | :-- |
-| 操作系统 | Linux 或 Windows |
-| Python | 3.11 |
-| PyTorch | 2.5.1 + CUDA 12.4 |
-| CUDA Toolkit | 12.4 |
-| Open3D | 0.20.0（CUDA 版本） |
+| 操作系统 | Ubuntu |
+| Python | 3.12 |
+| PyTorch | 2.12.1+cu132 |
+| torchvision | 0.27.1+cu132 |
+| CUDA Toolkit | 13.2 |
+| Open3D | CUDA 版本（不限定版本） |
 | 显卡 | NVIDIA RTX 3090（24 GB） |
-
-其他较新的 PyTorch/CUDA 组合预计也可用，但未经验证。
 
 ### 依赖安装
 
 ```bash
-conda create -n pme python=3.11 -y
+conda create -n pme python=3.12 -y
 conda activate pme
 
 # PyTorch（CUDA 后缀按你的驱动调整）
-pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu124
+pip install torch==2.12.1 torchvision==0.27.1 --index-url https://download.pytorch.org/whl/cu132
 
 # 核心依赖
-pip install open3d==0.20.0 numpy scipy opencv-python kornia numba tqdm nvidia-ml-py
+pip install open3d numpy scipy opencv-python kornia numba tqdm nvidia-ml-py
 pip install gsplat lpips
+pip install visdom
 ```
 
-默认的球谐外观模型需要 `gsplat`。`visdom` 是可选项，仅用于训练过程的在线可视化。
+默认的球谐外观模型需要 `gsplat`。`visdom` 是可选项，用于训练时的实时日志。
 
 ### 可选的基线渲染器
 
@@ -82,18 +87,6 @@ pip install submodules/DiffProbabilisticRasterization --no-build-isolation
 ```
 
 `--no-build-isolation` 会复用环境里已经装好的 PyTorch 和 CUDA Toolkit。
-
-### 常见问题
-
-| 现象 | 原因与处理 |
-| :-- | :-- |
-| `No CUDA runtime is found` | 安装的 PyTorch 不带 CUDA，或 `CUDA_HOME` 与 Toolkit 不一致。请重装 CUDA 版 PyTorch。 |
-| `nvcc: command not found` | 把 CUDA Toolkit 的 `bin` 目录加入 `PATH`，或设置 `CUDA_HOME`。 |
-| `cl.exe not found`（Windows） | 安装带 C++ 工作负载的 Visual Studio Build Tools，并使用 x64 Native Tools 命令行。 |
-| 升级 PyTorch 或 CUDA 后出现 `undefined symbol: ...` | 重新编译扩展：`pip install submodules/DiffProbabilisticRasterization --force-reinstall --no-deps --no-build-isolation`。 |
-| `ModuleNotFoundError: diff_prob_rasterize` | 扩展未编译，或编译到了其他 Python 环境。 |
-| `o3d.core.cuda` 相关 `AttributeError` | 装成了 CPU 版 Open3D。请安装带 CUDA 的 `open3d`。 |
-| `gsplat` 抛出 `ImportError` | 在同一环境中安装 `gsplat`，并确认其 CUDA 构建正常。 |
 
 ## 数据准备
 
@@ -172,6 +165,26 @@ python train.py setting/MVSFormerPP_PMR.json
 | 完整流程 | `python eval.py setting/MVSFormerPP_PMR.json` |
 | 只训练 | `python train.py setting/MVSFormerPP_PMR.json` |
 
+### 批量评测
+
+在仓库根目录用一条命令跑整个数据集：
+
+```bash
+bash scripts/run_all_scenes.sh setting/MVSFormerPP_PMR.json output/MVSFormerPP_eval/DTU_PMR
+```
+
+默认数据目录是 `data/PME/MVSFormerPP/DTU`；其他数据集作为第三个参数传入。常用选项：`--resume` 跳过已完成场景，`--only <scene>` / `--start <scene>` 选择场景，`--summary-only` 只汇总已有结果。每个场景的结果写到 `<output_base>/<scene>/<timestamp>/`，汇总文件写到 `<output_base>/`。
+
+### Visdom
+
+Visdom 是可选的。训练会自动连接 Visdom 服务，不需要命令行开关。训练前启动服务：
+
+```bash
+python -m visdom.server
+```
+
+然后打开 `http://localhost:8097`。服务运行时，`progress` 面板、`loss1` 曲线以及 `combinedMax` / `combinedMin` 对比图会实时更新。未安装 Visdom 或服务未启动时，训练继续运行，只是不显示日志。
+
 ### 评测已有结果
 
 把配置中的 `"checkpoint"` 设为相对于该配置 `output_path` 的检查点路径，然后运行 `eval.py`：
@@ -180,7 +193,7 @@ python train.py setting/MVSFormerPP_PMR.json
 "checkpoint": "20260101_120000/checkpoint_60.pth"
 ```
 
-此时 `eval.py` 会跳过训练并直接评测该检查点；`"checkpoint"` 为空时会新建一次运行并训练。
+只有当检查点的训练 epoch 达到配置里的目标 `epoch` 时，`eval.py` 才会跳过训练并直接评测；否则会从该检查点继续训练到目标 epoch。`"checkpoint"` 为空时会新建运行并从零训练。
 
 ## 配置说明
 
@@ -216,9 +229,8 @@ python eval.py setting/MVSFormerPP_PMR_scan37.json
                   Bai, RunZe and Liu, Zhonghua and Zhu, Guanzhen},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {V1},
-  doi          = {10.5281/zenodo.24372070},
-  url          = {https://doi.org/10.5281/zenodo.24372070}
+  doi          = {10.5281/zenodo.24372069},
+  url          = {https://doi.org/10.5281/zenodo.24372069}
 }
 
 @dataset{guo2026pmedata,
@@ -227,7 +239,6 @@ python eval.py setting/MVSFormerPP_PMR_scan37.json
   author       = {Guo, Guangyan},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {1.0},
   doi          = {10.5281/zenodo.24711249},
   url          = {https://doi.org/10.5281/zenodo.24711249}
 }

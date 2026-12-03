@@ -17,10 +17,6 @@ import math
 import pynvml
 import PMEDataset
 from torch.utils.data import DataLoader, Subset
-try:
-    import visdom
-except ImportError:
-    visdom = None
 import os
 import kornia
 
@@ -30,41 +26,7 @@ from utils.voxel_utils import voxel_downsample
 from utils.mesh_utils import collapse_triangles, mesh_smooth, filter_nan_vertices, fill_mesh_holes, find_slender_triangles, remove_non_manifold_faces, split_non_manifold_vertices, unify_winding_order
 from color_modes import get_optimizer_params, post_epoch_adjust
 from renderers import create_renderer
-
-
-class _SafeVisdom:
-    """visdom 客户端的安全包装：未安装或服务未启动时静默降级，不影响训练。"""
-    def __init__(self, client):
-        self._client = client
-
-    def _call(self, name, *args, **kwargs):
-        if self._client is None:
-            return None
-        try:
-            return getattr(self._client, name)(*args, **kwargs)
-        except Exception:
-            # visdom 仅用于可视化，服务不可用时不应中断训练
-            return None
-
-    def text(self, *args, **kwargs):
-        return self._call("text", *args, **kwargs)
-
-    def image(self, *args, **kwargs):
-        return self._call("image", *args, **kwargs)
-
-    def line(self, *args, **kwargs):
-        return self._call("line", *args, **kwargs)
-
-
-def _create_visdom_client():
-    """构造 visdom 客户端：raise_exceptions=True 让连接失败抛出异常，
-    从而被 _SafeVisdom 静默捕获，避免 visdom 内部主动打印 traceback。"""
-    if visdom is None:
-        return None
-    try:
-        return visdom.Visdom(raise_exceptions=True)
-    except Exception:
-        return None
+from utils.train_logger import TrainLogger
 
 
 # ==================== Training Function / 训练函数 ====================
@@ -96,8 +58,8 @@ def train(dataset, model, train_indices=None, num_test=0):
               f"nothing to train, skipping. / 起始 epoch={model.start_epoch} >= 目标 {dataset.train_params['epoch']}，无需训练，跳过。")
         return
 
-    # ---- Visdom Initialization / Visdom 初始化 ----
-    viz = _SafeVisdom(_create_visdom_client())
+    # ---- Logging / 日志 ----
+    logger = TrainLogger(model.output_path)
 
     # ---- Training Parameters / 训练参数 ----
     train_params = dataset.train_params
@@ -135,25 +97,7 @@ def train(dataset, model, train_indices=None, num_test=0):
 
     gpu_total_mem = torch.cuda.get_device_properties(dataset.device).total_memory / 1024**2
 
-    # ---- Visdom Progress Panel Initialization / Visdom 进度面板初始化 ----
-    train_test_info = f"Train Images: {total_dataset_len}<br>"
-    if num_test > 0:
-        train_test_info += f"Test Images: {num_test}<br>"
-    viz.text(
-        f"<div style='font-family:monospace;font-size:14px;line-height:1.8;'>"
-        f"Speed: -- it/s<br>"
-        f"ETA: --<br>"
-        f"Progress: 0.0% (0/{total_steps})<br>"
-        f"{train_test_info}"
-        f"Points: {model.mu0.shape[0]}<br>"
-        f"Triangles: {model.triangles.shape[0]}<br>"
-        f"GPU Mem: -- / {gpu_total_mem:.0f} MB<br>"
-        f"<div style='background:#333;border-radius:4px;width:100%;height:20px;margin-top:6px;'>"
-        f"<div style='background:#4CAF50;border-radius:4px;width:0%;height:100%;'></div></div>"
-        f"</div>",
-        win='progress',
-        opts=dict(title='Training Progress')
-    )
+    logger.start(total_dataset_len, num_test, model, gpu_total_mem, total_steps)
 
     # ---- Mesh Optimization Parameters / 网格优化参数 ----
     reconnect_smooth_iterations = train_params.get("reconnect_smooth_iterations", 2)
@@ -179,8 +123,7 @@ def train(dataset, model, train_indices=None, num_test=0):
 
         image_id_dataset = torch.zeros((total_dataset_len,),dtype=torch.int32,device=dataset.device)
         idx_cam = 0
-        loss_max = 0
-        loss_min = 1
+        logger.begin_epoch()
         for data_batch in data_loader:
             # ---- Forward Pass / 前向传播 ----
             optimizer.zero_grad()
@@ -271,80 +214,11 @@ def train(dataset, model, train_indices=None, num_test=0):
 
             image_id_dataset[(idx_cam-poses.shape[0]) : idx_cam] = image_id_in_dataset
 
-            # ---- Max/Min Loss Tracking / 最大/最小损失追踪 ----
-            valid_max_mask = mask_sum / image_length >= 0.1
-            if valid_max_mask.any():
-                valid_max_losses = loss1_batch_render[valid_max_mask]
-                valid_max = torch.max(valid_max_losses)
-                if valid_max.item() >= loss_max:
-                    idx_max_in_batch = torch.where(valid_max_mask)[0][torch.argmax(valid_max_losses)]
-                    loss_max = valid_max.item()
-                    mask_coverage_max = (mask_sum[idx_max_in_batch] / image_length).item()
-                    img_render_via_max = img_render[idx_max_in_batch,:,:,:].detach().cpu().numpy()
-                    img_render_via_mu0_max = img_mu0[idx_max_in_batch,:,:,:].detach().cpu().numpy()
-                    loss_img_max = loss_img[idx_max_in_batch,:,:].detach().cpu().numpy()
-                    img_via_max = images[idx_max_in_batch,:,:,:].detach().cpu().numpy()
-                    mask_via_max = mask[idx_max_in_batch,:,:].detach().cpu().numpy()
-                    image_id_max = image_id_in_dataset[idx_max_in_batch].item()
-                    image_name_max = image_name_in_dataset[int(idx_max_in_batch)]
-
-            valid_min_mask = mask_sum / image_length >= 0.1
-            if valid_min_mask.any():
-                valid_min_losses = loss1_batch_render[valid_min_mask]
-                valid_min = torch.min(valid_min_losses)
-                if valid_min.item() <= loss_min:
-                    idx_min_in_batch = torch.where(valid_min_mask)[0][torch.argmin(valid_min_losses)]
-                    loss_min = valid_min.item()
-                    mask_coverage_min = (mask_sum[idx_min_in_batch] / image_length).item()
-                    img_render_via_min = img_render[idx_min_in_batch,:,:,:].detach().cpu().numpy()
-                    img_render_via_mu0_min = img_mu0[idx_min_in_batch,:,:,:].detach().cpu().numpy()
-                    loss_img_min = loss_img[idx_min_in_batch,:,:].detach().cpu().numpy()
-                    img_via_min = images[idx_min_in_batch,:,:,:].detach().cpu().numpy()
-                    mask_via_min = mask[idx_min_in_batch,:,:].detach().cpu().numpy()
-                    image_id_min = image_id_in_dataset[idx_min_in_batch].item()
-                    image_name_min = image_name_in_dataset[int(idx_min_in_batch)]
-
-            # ---- Visualization (End of Epoch) / 可视化（Epoch 结束） ----
-            if  (idx_cam == total_dataset_len):
-                img_render_via_max = img_render_via_max[::3,::3,:]
-                img_render_via_max[img_render_via_max>1] = 1
-                img_render_via_max[img_render_via_max<0] = 0
-                img_render_via_mu0_max = img_render_via_mu0_max[::3,::3,:]
-                img_render_via_mu0_max[img_render_via_mu0_max>1] = 1
-                img_render_via_mu0_max[img_render_via_mu0_max<0] = 0
-                img_via_max = img_via_max[::3,::3,:]
-                loss_img_max = loss_img_max[::3,::3]
-                mask_via_max = mask_via_max[::3,::3]
-                img1_max = (img_render_via_max*255).astype(np.uint8).transpose(2,0,1)
-                img1_5_max = (img_render_via_mu0_max*255).astype(np.uint8).transpose(2,0,1)
-                img2_max = (img_via_max*255).astype(np.uint8).transpose(2,0,1)
-                loss_img_max = loss_img_max * mask_via_max
-                loss_img_max[loss_img_max > train_params["mask_remove_threshold"]] = train_params["mask_remove_threshold"]
-                loss_img_max = (loss_img_max[None,:,:].repeat(3,axis=0) / train_params["mask_remove_threshold"] * 255).astype(np.uint8)
-                combined_image_max = np.concatenate((img1_max, loss_img_max, img1_5_max, img2_max),axis=2)
-                width_viz = 2200
-                height_viz = int(np.round(width_viz*combined_image_max.shape[1]/combined_image_max.shape[2]))
-                viz.image(combined_image_max, win='combinedMax', opts=dict(title=f'Combined ImageMax: {image_name_max} loss={loss_max:.6f} mask={mask_coverage_max:.5%}', width=width_viz, height=height_viz))
-                
-                img_render_via_min = img_render_via_min[::3,::3,:]
-                img_render_via_min[img_render_via_min>1] = 1
-                img_render_via_min[img_render_via_min<0] = 0
-                img_render_via_mu0_min = img_render_via_mu0_min[::3,::3,:]
-                img_render_via_mu0_min[img_render_via_mu0_min>1] = 1
-                img_render_via_mu0_min[img_render_via_mu0_min<0] = 0
-                img_via_min = img_via_min[::3,::3,:]
-                loss_img_min = loss_img_min[::3,::3]
-                mask_via_min = mask_via_min[::3,::3]
-                img1_min = (img_render_via_min*255).astype(np.uint8).transpose(2,0,1)
-                img1_5_min = (img_render_via_mu0_min*255).astype(np.uint8).transpose(2,0,1)
-                img2_min = (img_via_min*255).astype(np.uint8).transpose(2,0,1)
-                loss_img_min = loss_img_min * mask_via_min
-                loss_img_min[loss_img_min > train_params["mask_remove_threshold"]] = train_params["mask_remove_threshold"]
-                loss_img_min = (loss_img_min[None,:,:].repeat(3,axis=0) / train_params["mask_remove_threshold"] * 255).astype(np.uint8)
-                combined_image_min = np.concatenate((img1_min, loss_img_min, img1_5_min, img2_min),axis=2)
-                width_viz = 2200
-                height_viz = int(np.round(width_viz*combined_image_min.shape[1]/combined_image_min.shape[2]))
-                viz.image(combined_image_min, win='combinedMin', opts=dict(title=f'Combined ImageMin: {image_name_min} loss={loss_min:.6f} mask={mask_coverage_min:.5%}', width=width_viz, height=height_viz))
+            if logger.log_images:
+                logger.update_image_candidates(
+                    loss1_batch_render, mask_sum, image_length,
+                    images, img_render, img_mu0, loss_img, mask,
+                    image_name_in_dataset)
 
             # ---- Backward Pass / 反向传播 ----
             loss.backward()
@@ -360,49 +234,8 @@ def train(dataset, model, train_indices=None, num_test=0):
             pbar.set_postfix({"Loss": loss.item()})
             pbar.update(1)
 
-            # 更新 visdom 进度面板（与 tqdm 同步）/ Update visdom progress panel
-            tqdm_info = pbar.format_dict
-            speed = tqdm_info['rate'] if tqdm_info['rate'] is not None else 0
-            remaining = (total_steps - pbar.n) / speed if speed > 0 else 0
-            progress_pct = (pbar.n / total_steps * 100) if total_steps > 0 else 0
-
-            elapsed = tqdm_info['elapsed']
-            eh, er = divmod(elapsed, 3600)
-            em, es = divmod(er, 60)
-            elapsed_str = f"{int(eh)}:{int(em):02d}:{int(es):02d}" if eh >= 1 else f"{int(em):02d}:{int(es):02d}"
-
-            if remaining > 0:
-                rh, rr = divmod(remaining, 3600)
-                rm, rs = divmod(rr, 60)
-                eta_str = f"{int(rh)}:{int(rm):02d}:{int(rs):02d}" if rh >= 1 else f"{int(rm):02d}:{int(rs):02d}"
-            else:
-                eta_str = "--:--"
-
-            free_bytes, total_bytes = torch.cuda.mem_get_info(dataset.device)
-            gpu_mem = (total_bytes - free_bytes) / 1024**2
-
-            viz.text(
-                f"<div style='font-family:monospace;font-size:14px;line-height:1.8;'>"
-                f"{elapsed_str}<{eta_str}, {speed:.2f} it/s<br>"
-                f"Progress: {progress_pct:.1f}% ({pbar.n}/{total_steps})<br>"
-                f"{train_test_info}"
-                f"Points: {model.mu0.shape[0]}<br>"
-                f"Triangles: {model.triangles.shape[0]}<br>"
-                f"GPU Mem: {gpu_mem:.0f} / {gpu_total_mem:.0f} MB<br>"
-                f"<div style='background:#333;border-radius:4px;width:100%;height:20px;margin-top:6px;'>"
-                f"<div style='background:#4CAF50;border-radius:4px;width:{progress_pct:.1f}%;height:100%;'></div></div>"
-                f"</div>",
-                win='progress',
-                opts=dict(title='Training Progress')
-            )
-
-            # ---- Loss Logging / 损失记录 ----
-            # 横轴为全局 epoch 位置（续训时从 start_epoch 开始）
-            epoch_pos = model.start_epoch + iteration / total_dataset_len
-            if iteration == 0:
-                viz.line([loss1.item()], [epoch_pos], win='loss1', opts=dict(title='Training Loss1', xlabel='Epoch', ylabel='Loss'))
-            else:
-                viz.line([loss1.item()], [epoch_pos], win='loss1', update='append')
+            if logger.enabled:
+                logger.log_step(loss1, pbar, total_steps, iteration, dataset.device)
             iteration += poses.shape[0]
 
         # ---- End of Epoch / Epoch 结束 ----
@@ -411,6 +244,10 @@ def train(dataset, model, train_indices=None, num_test=0):
 
         # 每个epoch后进行色彩向量调整 / Adjust color vectors after each epoch
         post_epoch_adjust(model)
+
+        if logger.log_images:
+            logger.log_epoch_images(epoch, train_params["mask_remove_threshold"])
+        logger.log_epoch(epoch, model)
 
         # ---- Final Checkpoint & Efficiency Report / 最终检查点和效率报告 ----
         # 训练到目标 epoch 的最后一轮 / Reached the last epoch
@@ -455,6 +292,7 @@ def train(dataset, model, train_indices=None, num_test=0):
                   f"topology_time={efficiency['topology_time_s']:.1f}s, "
                   f"render/item={efficiency['render_time_per_item_ms']:.1f}ms")
 
+            logger.close()
             return
 
         # ==================== Mesh Optimization / 网格优化 ====================
@@ -658,6 +496,8 @@ def train(dataset, model, train_indices=None, num_test=0):
         if do_remove or do_add or do_reconnect:
             optimizer_params = get_optimizer_params(model, include_sigma=(renderer_type == "PMR"))
             optimizer = torch.optim.Adam(optimizer_params)
+
+    logger.close()
 
 
 
